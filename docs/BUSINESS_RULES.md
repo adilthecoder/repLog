@@ -1,0 +1,15 @@
+# Business rules
+
+## Conservative decisions
+- UUID identity; local YYYY-MM-DD workout dates; UTC audit instants. One daily workout aggregate per profile/date for this initial release; this avoids ambiguous day statuses.
+- Weight stored as integer milligrams in canonical kg scale (1 kg = 1,000,000 mg). lb conversion uses exactly 453592.37 mg/lb then rounds to integer. Duration is integer milliseconds, distance integer millimeters, fees integer minor units. UI rejects negative/nonfinite values and missing required performance measurements. Zero load is permitted; reps/time/distance must be positive when applicable.
+- Bar override precedence: exercise-in-session, session, profile. Snapshot at insertion; later overrides affect only unconfirmed rows. Recorded sets retain values. Total load: barbell 2×entry+bar; pair dumbbells and plate machine 2×entry; other equipment entry. Assistance is recorded as assistance, excluded from lifted-volume comparison. Band resistance is a label; no fabricated kg.
+- Volume sums confirmed segments of weight/reps exercises only; no body-mass assumptions. Per-dumbbell values remain the primary display. Personal bests use matching measurement/equipment/bar signatures; lower assistance is better only with matching reps.
+- Drop stages belong to one set. Superset requires 2 exercises, tri-set 3, giant set at least 4, circuit at least 2. Each set has an optional group and positive round. A stage with invalid measurements cannot be marked complete.
+- Completing requires at least one confirmed set and a date no later than today. Unchecked rows are removed on completion; plans/templates keep targets. Rest/skipped cannot silently discard recorded work. Reopening a completed workout is explicit.
+- Templates are deep copies with all confirmations cleared; changes never mutate the source. Prefill is guidance, never actual performance.
+- Archive hides a definition/profile from pickers, never deletes history. Snapshots include exercise name, measurement, equipment and bar. Library edits do not retroactively change sessions.
+- Monthly/quarterly/half-yearly/yearly payment dates clamp to month end but retain original anchor day. Early/late payments advance from due date, not today. Custom cycle uses positive day count. Undo restores the prior due date and removes the last payment only.
+- Reminders are opt-in; permission denial does not block logging. Generic notification text avoids names/fees on lock screens. Inexact delivery follows Android power limits. Rolling schedules must be refreshed on launch and relevant edits.
+- Import validates envelope, schema, IDs, types, dates, size, references and performance. Preview before mutation. Initial conflict policy is import as independent copies with remapped IDs or skip unchanged IDs; destructive replacement is not implicit. All imported aggregates commit together.
+- Optional encrypted backups use authenticated encryption with a password-derived key and random salt/nonce. No password is retained. Plain exports require an explicit user choice and warning. Device lock protects access in the app; it is not database encryption.
