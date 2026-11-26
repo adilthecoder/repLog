@@ -18,7 +18,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Android Smoke'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Plan / log workout'));
+    await tester.tap(find.text('Start workout'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add exercises'));
     await tester.pumpAndSettle();

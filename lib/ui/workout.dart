@@ -105,6 +105,16 @@ class _WorkoutState extends ConsumerState<WorkoutScreen> {
             tooltip: 'Workout options',
             onSelected: menu,
             itemBuilder: (c) => [
+              if (!readOnly && w.completedSets == 0)
+                const PopupMenuItem(
+                  value: 'plan',
+                  child: Text('Save for later'),
+                ),
+              if (!readOnly && (p.mode != 'Beginner' || p.circuits))
+                const PopupMenuItem(
+                  value: 'group',
+                  child: Text('Group exercises'),
+                ),
               const PopupMenuItem(
                 value: 'template',
                 child: Text('Save as template'),
@@ -190,12 +200,6 @@ class _WorkoutState extends ConsumerState<WorkoutScreen> {
                           icon: const Icon(Icons.add),
                           label: const Text('Add exercises'),
                         ),
-                        if (p.mode != 'Beginner' || p.circuits)
-                          OutlinedButton.icon(
-                            onPressed: groupExercises,
-                            icon: const Icon(Icons.link),
-                            label: const Text('Group exercises'),
-                          ),
                       ],
                     ),
                   ],
@@ -255,7 +259,7 @@ class _WorkoutState extends ConsumerState<WorkoutScreen> {
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 16),
                       child: Text(
-                        'Targets are not performance until you confirm each working set. Unchecked sets are excluded when you finish.',
+                        'Changes save automatically. Confirm each set you perform.',
                         style: TextStyle(
                           fontSize: 12,
                           color: Color(0xFFA7B2AA),
@@ -269,45 +273,31 @@ class _WorkoutState extends ConsumerState<WorkoutScreen> {
             if (!readOnly)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => guard(context, () async {
-                          w.status = 'planned';
-                          await save();
-                          await ref.read(remindersProvider).refresh(store);
-                          if (context.mounted) {
-                            message(
-                              context,
-                              'Plan saved. Return here to record your working sets.',
-                            );
-                          }
-                        }),
-                        child: const Text('Save plan'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: saving
-                            ? null
-                            : () => guard(context, () async {
-                                final completed = w.copy()..finish();
-                                setState(() => w = completed);
-                                await save();
-                                await ref
-                                    .read(remindersProvider)
-                                    .refresh(store);
-                                if (context.mounted) {
-                                  message(context, 'Workout completed.');
-                                }
-                              }),
-                        icon: const Icon(Icons.check),
-                        label: const Text('Finish workout'),
-                      ),
-                    ),
-                  ],
+                child: SizedBox(
+                  width: double.infinity,
+                  child: w.date.compareTo(today()) > 0
+                      ? FilledButton.icon(
+                          onPressed: saving ? null : () => menu('plan'),
+                          icon: const Icon(Icons.check),
+                          label: const Text('Save for later'),
+                        )
+                      : FilledButton.icon(
+                          onPressed: saving || w.completedSets == 0
+                              ? null
+                              : () => guard(context, () async {
+                                  final completed = w.copy()..finish();
+                                  setState(() => w = completed);
+                                  await save();
+                                  await ref
+                                      .read(remindersProvider)
+                                      .refresh(store);
+                                  if (context.mounted) {
+                                    message(context, 'Workout completed.');
+                                  }
+                                }),
+                          icon: const Icon(Icons.check),
+                          label: const Text('Finish workout'),
+                        ),
                 ),
               ),
           ],
@@ -317,6 +307,18 @@ class _WorkoutState extends ConsumerState<WorkoutScreen> {
   );
   Future<void> menu(String value) => guard(context, () async {
     switch (value) {
+      case 'group':
+        await groupExercises();
+      case 'plan':
+        if (w.completedSets > 0) {
+          throw const FormatException(
+            'This workout already has recorded sets. Continue logging or finish it.',
+          );
+        }
+        w.status = 'planned';
+        await save();
+        await ref.read(remindersProvider).refresh(store);
+        if (mounted) await leave();
       case 'rest':
       case 'skipped':
         if (w.completedSets > 0) {
@@ -643,78 +645,39 @@ class _WorkoutState extends ConsumerState<WorkoutScreen> {
                   icon: const Icon(Icons.add),
                   label: const Text('Add working set'),
                 ),
-                TextButton(
-                  onPressed: () => guard(context, () async {
-                    if (w.date.compareTo(today()) > 0) {
-                      throw const FormatException(
-                        'Future workouts can only be planned.',
-                      );
-                    }
-                    for (final s in e.sets) {
-                      for (final v in s.segments) {
-                        v.validate(e.measurement, e.equipment);
-                      }
-                    }
-                    for (final s in e.sets) {
-                      s.complete = true;
-                    }
-                    w.status = 'in progress';
-                    await save();
-                  }),
-                  child: const Text('Confirm all sets'),
-                ),
-                TextButton(
-                  onPressed: () => guard(context, () async {
-                    final note = await ask(
-                      context,
-                      'Exercise note',
-                      initial: e.note,
-                    );
-                    if (note != null) {
-                      e.note = note;
-                      await save();
-                    }
-                  }),
-                  child: const Text('Note'),
-                ),
-                if (e.equipment == 'Barbell')
-                  TextButton(
-                    onPressed: () => guard(context, () async {
-                      if (e.completedSets > 0) {
-                        throw const FormatException(
-                          'Unconfirm this exercise’s sets before changing its bar snapshot.',
-                        );
-                      }
-                      final text = await ask(
-                        context,
-                        'Exercise bar (${e.unit})',
-                        initial: number(fromMg(e.bar, e.unit)),
-                      );
-                      if (text == null) return;
-                      final v = num.tryParse(text);
-                      if (v == null || !v.isFinite || v < 0 || v > 1000) {
-                        throw const FormatException('Invalid bar weight.');
-                      }
-                      e.bar = toMg(v, e.unit);
-                      await save();
-                    }),
-                    child: const Text('Bar override'),
+                PopupMenuButton<String>(
+                  tooltip: 'Exercise options',
+                  onSelected: (value) => exerciseMenu(e, value),
+                  itemBuilder: (c) => [
+                    const PopupMenuItem(
+                      value: 'confirm',
+                      child: Text('Confirm all sets'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'note',
+                      child: Text('Exercise note'),
+                    ),
+                    if (e.equipment == 'Barbell')
+                      const PopupMenuItem(
+                        value: 'bar',
+                        child: Text('Bar weight'),
+                      ),
+                    const PopupMenuItem(
+                      value: 'remove',
+                      child: Text('Remove exercise'),
+                    ),
+                  ],
+                  child: const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('More'),
+                        SizedBox(width: 6),
+                        Icon(Icons.more_horiz),
+                      ],
+                    ),
                   ),
-                TextButton(
-                  onPressed: () => guard(context, () async {
-                    if (await confirm(
-                      context,
-                      'Remove exercise?',
-                      'Remove ${e.name} and its sets from this workout?',
-                    )) {
-                      w.exercises.remove(e);
-                      w.groups.removeWhere(
-                        (g) => (g['members'] as List).contains(e.id),
-                      );
-                      await save();
-                    }
-                  }),
-                  child: const Text('Remove'),
                 ),
               ],
             ),
@@ -722,6 +685,59 @@ class _WorkoutState extends ConsumerState<WorkoutScreen> {
       ),
     );
   }
+
+  Future<void> exerciseMenu(
+    ExerciseLog e,
+    String value,
+  ) => guard(context, () async {
+    switch (value) {
+      case 'confirm':
+        if (w.date.compareTo(today()) > 0) {
+          throw const FormatException('Future workouts can only be planned.');
+        }
+        for (final set in e.sets) {
+          for (final segment in set.segments) {
+            segment.validate(e.measurement, e.equipment);
+          }
+        }
+        for (final set in e.sets) {
+          set.complete = true;
+        }
+        w.status = 'in progress';
+      case 'note':
+        final note = await ask(context, 'Exercise note', initial: e.note);
+        if (note == null) return;
+        e.note = note;
+      case 'bar':
+        if (e.completedSets > 0) {
+          throw const FormatException(
+            'Unconfirm this exercise’s sets before changing its bar snapshot.',
+          );
+        }
+        final text = await ask(
+          context,
+          'Exercise bar (${e.unit})',
+          initial: number(fromMg(e.bar, e.unit)),
+        );
+        if (text == null) return;
+        final value = num.tryParse(text);
+        if (value == null || !value.isFinite || value < 0 || value > 1000) {
+          throw const FormatException('Invalid bar weight.');
+        }
+        e.bar = toMg(value, e.unit);
+      case 'remove':
+        if (!await confirm(
+          context,
+          'Remove exercise?',
+          'Remove ${e.name} and its sets from this workout?',
+        )) {
+          return;
+        }
+        w.exercises.remove(e);
+        w.groups.removeWhere((g) => (g['members'] as List).contains(e.id));
+    }
+    await save();
+  });
 
   String summary(ExerciseLog e, Segment s) => [
     if (usesWeight(e.measurement))
@@ -847,9 +863,7 @@ class _WorkoutState extends ConsumerState<WorkoutScreen> {
                       : Icons.radio_button_unchecked,
                 ),
                 label: Text(
-                  s.complete
-                      ? 'Recorded · tap to unconfirm'
-                      : 'Confirm working set',
+                  s.complete ? 'Recorded · tap to edit' : 'Confirm working set',
                 ),
               ),
             ),
@@ -917,7 +931,7 @@ class _WorkoutState extends ConsumerState<WorkoutScreen> {
                 ),
             ],
           ),
-        if (readOnly)
+        if (readOnly || s.complete)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Text(

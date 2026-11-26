@@ -45,44 +45,57 @@ Future<void> editProfile(
                   }),
                 ),
                 const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: p.mode,
-                  decoration: const InputDecoration(labelText: 'Training mode'),
-                  items: ['Beginner', 'Advanced', 'Expert']
-                      .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                      .toList(),
-                  onChanged: (v) => set(() => p.mode = v!),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: bar,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+                ExpansionTile(
+                  title: const Text('Training preferences'),
+                  subtitle: const Text(
+                    'Advanced sets, equipment and profile options',
                   ),
-                  decoration: InputDecoration(
-                    labelText: 'Default bar weight (${p.unit})',
-                  ),
+                  tilePadding: EdgeInsets.zero,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      initialValue: p.mode,
+                      decoration: const InputDecoration(
+                        labelText: 'Training mode',
+                      ),
+                      items: ['Beginner', 'Advanced', 'Expert']
+                          .map(
+                            (s) => DropdownMenuItem(value: s, child: Text(s)),
+                          )
+                          .toList(),
+                      onChanged: (v) => set(() => p.mode = v!),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: bar,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: 'Default bar weight (${p.unit})',
+                      ),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Enable circuits'),
+                      value: p.circuits,
+                      onChanged: (v) => set(() => p.circuits = v),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Trainer-managed profile'),
+                      subtitle: const Text('Reminders start disabled'),
+                      value: p.trainer,
+                      onChanged: (v) => set(() => p.trainer = v),
+                    ),
+                    if (profile != null)
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Archived'),
+                        value: p.archived,
+                        onChanged: (v) => set(() => p.archived = v),
+                      ),
+                  ],
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Enable circuits'),
-                  value: p.circuits,
-                  onChanged: (v) => set(() => p.circuits = v),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Trainer-managed profile'),
-                  subtitle: const Text('Reminders start disabled'),
-                  value: p.trainer,
-                  onChanged: (v) => set(() => p.trainer = v),
-                ),
-                if (profile != null)
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Archived'),
-                    value: p.archived,
-                    onChanged: (v) => set(() => p.archived = v),
-                  ),
               ],
             ),
           ),

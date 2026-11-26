@@ -1,5 +1,7 @@
 # RepLog release status
 
+Latest update: see `RELEASE_1_1.md` for the simplified interface, signed 1.1.0 APK and physical Pixel 5 upgrade verification. The report below records the original 1.0 release.
+
 Prepared 2026-11-25. This report distinguishes implemented behavior from verification and remaining limitations. The earlier MVP writing block and approved raster artwork were not present in the retrievable conversation, so the five specification documents reconstruct the explicit decisions rather than claiming to reproduce a missing file verbatim.
 
 ## Implemented

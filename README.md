@@ -12,11 +12,11 @@ Java: Microsoft OpenJDK 17. Dependencies are pinned in `pubspec.lock`.
 ## Use
 
 1. Create a profile; choose units, mode and default bar weight.
-2. Open Today and choose Plan / log workout. Select categories or exercises.
+2. Open Today and choose Start workout. Select categories or exercises.
 3. Adjust the suggested values; confirm each performed working set. The app saves changes locally.
 4. Finish the workout. Unchecked targets do not enter history or progress.
 5. Use the workout menu to save a reusable template. Apply it to an empty date from Today.
-6. Customize Progress to pin exercises. Use Settings for memberships, reminders and exports.
+6. Customize Progress to pin exercises. Use More for the exercise library, profile preferences, memberships, reminders and exports.
 
 Advanced mode exposes drops/supersets; Expert adds tri-sets and giant sets. Circuits can be enabled independently. Weight labels distinguish per-side plates and per-dumbbell entry from total calculated load. Profiles, library definitions and historical snapshots remain separate.
 

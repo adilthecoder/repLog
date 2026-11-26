@@ -33,10 +33,29 @@ class _ProfilesState extends ConsumerState<ProfilesScreen> {
             style: TextStyle(fontWeight: FontWeight.w800),
           ),
           actions: [
-            IconButton(
-              tooltip: 'Import backup',
-              onPressed: () => importData(context, store),
-              icon: const Icon(Icons.file_open_outlined),
+            PopupMenuButton<String>(
+              tooltip: 'Profile options',
+              onSelected: (value) {
+                if (value == 'import') {
+                  importData(context, store);
+                } else {
+                  setState(() => archived = !archived);
+                }
+              },
+              itemBuilder: (c) => [
+                const PopupMenuItem(
+                  value: 'import',
+                  child: Text('Import backup'),
+                ),
+                PopupMenuItem(
+                  value: 'archived',
+                  child: Text(
+                    archived
+                        ? 'Hide archived profiles'
+                        : 'Show archived profiles',
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -88,11 +107,6 @@ class _ProfilesState extends ConsumerState<ProfilesScreen> {
               onPressed: () => editProfile(context, store),
               icon: const Icon(Icons.add),
               label: const Text('Create workout profile'),
-            ),
-            SwitchListTile(
-              title: const Text('Show archived profiles'),
-              value: archived,
-              onChanged: (v) => setState(() => archived = v),
             ),
             const SizedBox(height: 16),
             const Text(
@@ -231,18 +245,12 @@ class _ProfileState extends ConsumerState<ProfileScreen> {
         return Scaffold(
           appBar: AppBar(
             leading: IconButton(
-              tooltip: 'Profiles',
-              onPressed: () => context.go('/'),
-              icon: const Icon(Icons.people_outline),
+              tooltip: tab == 3 ? 'Back to More' : 'Profiles',
+              onPressed: () =>
+                  tab == 3 ? setState(() => tab = 4) : context.go('/'),
+              icon: Icon(tab == 3 ? Icons.arrow_back : Icons.people_outline),
             ),
-            title: Text(p.name),
-            actions: [
-              IconButton(
-                tooltip: 'Profile preferences',
-                onPressed: () => editProfile(context, store, profile: p),
-                icon: const Icon(Icons.tune),
-              ),
-            ],
+            title: Text(tab == 3 ? 'Exercise library' : p.name),
           ),
           body: SafeArea(
             child: switch (tab) {
@@ -254,8 +262,8 @@ class _ProfileState extends ConsumerState<ProfileScreen> {
             },
           ),
           bottomNavigationBar: NavigationBar(
-            selectedIndex: tab,
-            onDestinationSelected: (v) => setState(() => tab = v),
+            selectedIndex: tab >= 3 ? 3 : tab,
+            onDestinationSelected: (v) => setState(() => tab = v == 3 ? 4 : v),
             destinations: const [
               NavigationDestination(
                 icon: Icon(Icons.fitness_center),
@@ -270,12 +278,8 @@ class _ProfileState extends ConsumerState<ProfileScreen> {
                 label: 'Progress',
               ),
               NavigationDestination(
-                icon: Icon(Icons.grid_view),
-                label: 'Library',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.settings_outlined),
-                label: 'Settings',
+                icon: Icon(Icons.more_horiz),
+                label: 'More',
               ),
             ],
           ),
@@ -296,7 +300,7 @@ class _ProfileState extends ConsumerState<ProfileScreen> {
       children: [
         titleBlock(
           today(),
-          'Make every set count.',
+          'Today',
           w == null
               ? 'Your next session starts here.'
               : '${w.completedSets} working sets recorded · ${w.status}',
@@ -326,7 +330,11 @@ class _ProfileState extends ConsumerState<ProfileScreen> {
                 const SizedBox(height: 16),
                 Text(
                   w == null
-                      ? 'Plan ahead or log as you train.'
+                      ? 'Choose exercises and record your sets.'
+                      : w.status == 'rest'
+                      ? 'A day to recover. Start a workout if your plans change.'
+                      : w.status == 'skipped'
+                      ? 'Marked as skipped. You can still log a workout.'
                       : w.exercises.map((e) => e.name).take(3).join(' · '),
                 ),
                 const SizedBox(height: 20),
@@ -337,8 +345,8 @@ class _ProfileState extends ConsumerState<ProfileScreen> {
                         context.push('/workout/${p.id}/${today()}'),
                     icon: const Icon(Icons.arrow_forward),
                     label: Text(
-                      w == null
-                          ? 'Plan / log workout'
+                      w == null || ['rest', 'skipped'].contains(w.status)
+                          ? 'Start workout'
                           : w.status == 'completed'
                           ? 'View workout'
                           : 'Continue workout',
@@ -349,89 +357,84 @@ class _ProfileState extends ConsumerState<ProfileScreen> {
             ),
           ),
         ),
-        Wrap(
-          spacing: 8,
-          children: [
-            OutlinedButton.icon(
-              onPressed: () async {
+        Align(
+          alignment: Alignment.centerLeft,
+          child: PopupMenuButton<String>(
+            tooltip: 'Other day options',
+            onSelected: (value) async {
+              if (value == 'date') {
                 final date = await chooseDate(context);
                 if (date != null && mounted) {
                   context.push('/workout/${p.id}/$date');
                 }
-              },
-              icon: const Icon(Icons.event),
-              label: const Text('Choose date'),
+              } else {
+                await markDay(store, p, value);
+              }
+            },
+            itemBuilder: (c) => const [
+              PopupMenuItem(value: 'date', child: Text('Choose another date')),
+              PopupMenuItem(value: 'rest', child: Text('Mark rest day')),
+              PopupMenuItem(value: 'skipped', child: Text('Mark skipped')),
+            ],
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Other day options'),
+                  SizedBox(width: 8),
+                  Icon(Icons.expand_more),
+                ],
+              ),
             ),
-            OutlinedButton(
-              onPressed: () => markDay(store, p, 'rest'),
-              child: const Text('Rest day'),
-            ),
-            OutlinedButton(
-              onPressed: () => markDay(store, p, 'skipped'),
-              child: const Text('Skipped'),
-            ),
-          ],
+          ),
         ),
         const SizedBox(height: 24),
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Your templates',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Create template',
-              onPressed: () => guard(context, () async {
-                final date = await chooseDate(context);
-                if (date != null && mounted) {
-                  message(
-                    context,
-                    'Build a workout, then choose Save as template from its menu.',
-                  );
-                  context.push('/workout/${p.id}/$date');
-                }
-              }),
-              icon: const Icon(Icons.add),
-            ),
-          ],
+        Card(
+          child: ExpansionTile(
+            key: PageStorageKey('templates-${p.id}'),
+            title: const Text('Use a saved workout'),
+            subtitle: const Text('Templates and your last session'),
+            childrenPadding: const EdgeInsets.all(12),
+            children: [
+              for (final t in store.templates.where((t) => t.profileId == p.id))
+                Card(
+                  child: ListTile(
+                    title: Text(t.name),
+                    subtitle: Text('${t.workout.exercises.length} exercises'),
+                    onTap: () => applyWorkout(store, p, t.workout),
+                    trailing: IconButton(
+                      tooltip: 'Delete template',
+                      onPressed: () => guard(context, () async {
+                        if (await confirm(
+                          context,
+                          'Delete template?',
+                          'Existing workouts will be preserved.',
+                          action: 'Delete',
+                        )) {
+                          await store.deleteTemplate(t.id);
+                        }
+                      }),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  ),
+                ),
+              if (!store.templates.any((t) => t.profileId == p.id))
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'Save a workout as a template to reuse its exercises and set targets.',
+                  ),
+                ),
+              if (completed.isNotEmpty)
+                OutlinedButton.icon(
+                  onPressed: () => applyWorkout(store, p, completed.first),
+                  icon: const Icon(Icons.repeat),
+                  label: Text('Repeat last workout · ${completed.first.date}'),
+                ),
+            ],
+          ),
         ),
-        for (final t in store.templates.where((t) => t.profileId == p.id))
-          Card(
-            child: ListTile(
-              title: Text(t.name),
-              subtitle: Text('${t.workout.exercises.length} exercises'),
-              onTap: () => applyWorkout(store, p, t.workout),
-              trailing: IconButton(
-                tooltip: 'Delete template',
-                onPressed: () => guard(context, () async {
-                  if (await confirm(
-                    context,
-                    'Delete template?',
-                    'Existing workouts will be preserved.',
-                    action: 'Delete',
-                  )) {
-                    await store.deleteTemplate(t.id);
-                  }
-                }),
-                icon: const Icon(Icons.delete_outline),
-              ),
-            ),
-          ),
-        if (!store.templates.any((t) => t.profileId == p.id))
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text(
-              'Save a workout as a template to reuse its exercises and set targets.',
-            ),
-          ),
-        if (completed.isNotEmpty)
-          OutlinedButton.icon(
-            onPressed: () => applyWorkout(store, p, completed.first),
-            icon: const Icon(Icons.repeat),
-            label: Text('Repeat last workout · ${completed.first.date}'),
-          ),
         const SizedBox(height: 20),
         Text(
           '${completed.length} completed workouts',
@@ -777,108 +780,143 @@ class _ProfileState extends ConsumerState<ProfileScreen> {
       children: [
         titleBlock(
           'Your logbook',
-          'Settings & membership',
-          'Local data. Optional reminders. Portable records.',
+          'More',
+          'Your profile and supporting tools.',
         ),
-        for (final m in memberships)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      m.gym,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    subtitle: Text(
-                      '${m.archived ? 'Archived · ' : ''}Joined ${m.joined}',
-                    ),
-                    trailing: IconButton(
-                      tooltip: 'Edit membership',
-                      onPressed: () =>
-                          editMembership(context, store, p, membership: m),
-                      icon: const Icon(Icons.edit_outlined),
-                    ),
-                  ),
-                  Text(
-                    '${m.currency} ${number(m.fee / 100)}',
-                    style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFFB9F36B),
-                    ),
-                  ),
-                  Text('Next due ${m.due}'),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      if (!m.archived)
-                        FilledButton(
-                          onPressed: () => guard(context, () async {
-                            if (!await confirm(
-                              context,
-                              'Record payment?',
-                              '${m.currency} ${number(m.fee / 100)} for the billing date ${m.due}.',
-                              action: 'Mark paid',
-                            )) {
-                              return;
-                            }
-                            final copy = Membership.fromJson(
-                              cloneJson(m.toJson()),
-                            )..pay();
-                            await store.saveMembership(copy);
-                            await ref.read(remindersProvider).refresh(store);
-                          }),
-                          child: const Text('Mark as paid'),
-                        ),
-                      if (m.payments.isNotEmpty)
-                        TextButton(
-                          onPressed: () => guard(context, () async {
-                            if (await confirm(
-                              context,
-                              'Undo latest payment?',
-                              'Restore the previous billing due date.',
-                            )) {
-                              final copy = Membership.fromJson(
-                                cloneJson(m.toJson()),
-                              )..undo();
-                              await store.saveMembership(copy);
-                              await ref.read(remindersProvider).refresh(store);
-                            }
-                          }),
-                          child: const Text('Undo latest'),
-                        ),
-                    ],
-                  ),
-                  if (m.payments.isNotEmpty)
-                    ExpansionTile(
-                      title: Text('${m.payments.length} payments'),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: const Text('Profile preferences'),
+                onTap: () => editProfile(context, store, profile: p),
+              ),
+              ListTile(
+                leading: const Icon(Icons.fitness_center),
+                title: const Text('Exercise library'),
+                subtitle: const Text('Exercises and categories'),
+                onTap: () => setState(() => tab = 3),
+              ),
+            ],
+          ),
+        ),
+        Card(
+          child: ExpansionTile(
+            key: PageStorageKey('memberships-${p.id}'),
+            title: const Text('Memberships'),
+            subtitle: const Text('Gym fees and payment history'),
+            childrenPadding: const EdgeInsets.all(12),
+            children: [
+              for (final m in memberships)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        for (final payment in m.payments.reversed)
-                          ListTile(
-                            title: Text(
-                              '${payment['currency']} ${number(payment['fee'] / 100)}',
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            m.gym,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
                             ),
-                            subtitle: Text(
-                              'Paid ${payment['date']} · Due ${payment['due']}',
+                          ),
+                          subtitle: Text(
+                            '${m.archived ? 'Archived · ' : ''}Joined ${m.joined}',
+                          ),
+                          trailing: IconButton(
+                            tooltip: 'Edit membership',
+                            onPressed: () => editMembership(
+                              context,
+                              store,
+                              p,
+                              membership: m,
                             ),
+                            icon: const Icon(Icons.edit_outlined),
+                          ),
+                        ),
+                        Text(
+                          '${m.currency} ${number(m.fee / 100)}',
+                          style: const TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFFB9F36B),
+                          ),
+                        ),
+                        Text('Next due ${m.due}'),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            if (!m.archived)
+                              FilledButton(
+                                onPressed: () => guard(context, () async {
+                                  if (!await confirm(
+                                    context,
+                                    'Record payment?',
+                                    '${m.currency} ${number(m.fee / 100)} for the billing date ${m.due}.',
+                                    action: 'Mark paid',
+                                  )) {
+                                    return;
+                                  }
+                                  final copy = Membership.fromJson(
+                                    cloneJson(m.toJson()),
+                                  )..pay();
+                                  await store.saveMembership(copy);
+                                  await ref
+                                      .read(remindersProvider)
+                                      .refresh(store);
+                                }),
+                                child: const Text('Mark as paid'),
+                              ),
+                            if (m.payments.isNotEmpty)
+                              TextButton(
+                                onPressed: () => guard(context, () async {
+                                  if (await confirm(
+                                    context,
+                                    'Undo latest payment?',
+                                    'Restore the previous billing due date.',
+                                  )) {
+                                    final copy = Membership.fromJson(
+                                      cloneJson(m.toJson()),
+                                    )..undo();
+                                    await store.saveMembership(copy);
+                                    await ref
+                                        .read(remindersProvider)
+                                        .refresh(store);
+                                  }
+                                }),
+                                child: const Text('Undo latest'),
+                              ),
+                          ],
+                        ),
+                        if (m.payments.isNotEmpty)
+                          ExpansionTile(
+                            title: Text('${m.payments.length} payments'),
+                            children: [
+                              for (final payment in m.payments.reversed)
+                                ListTile(
+                                  title: Text(
+                                    '${payment['currency']} ${number(payment['fee'] / 100)}',
+                                  ),
+                                  subtitle: Text(
+                                    'Paid ${payment['date']} · Due ${payment['due']}',
+                                  ),
+                                ),
+                            ],
                           ),
                       ],
                     ),
-                ],
+                  ),
+                ),
+              OutlinedButton.icon(
+                onPressed: () => editMembership(context, store, p),
+                icon: const Icon(Icons.add),
+                label: const Text('Add membership'),
               ),
-            ),
+            ],
           ),
-        OutlinedButton.icon(
-          onPressed: () => editMembership(context, store, p),
-          icon: const Icon(Icons.add),
-          label: const Text('Add membership'),
         ),
         const SizedBox(height: 18),
         Card(
@@ -905,7 +943,10 @@ class _ProfileState extends ConsumerState<ProfileScreen> {
         ),
         const SizedBox(height: 18),
         Card(
-          child: Column(
+          child: ExpansionTile(
+            key: PageStorageKey('backups-${p.id}'),
+            title: const Text('Backup & restore'),
+            subtitle: const Text('Export or import your records'),
             children: [
               ListTile(
                 title: const Text('Export this profile'),
@@ -933,7 +974,7 @@ class _ProfileState extends ConsumerState<ProfileScreen> {
         ),
         const SizedBox(height: 20),
         const Text(
-          'RepLog 1.0 · Train. Log. Repeat.\nNo registration, ads, analytics or cloud sync.\nThe app lock does not encrypt the local database. Encrypted exports protect portable files.\nTemporary RL branding; approved source artwork was unavailable.',
+          'RepLog 1.1 · Train. Log. Repeat.\nNo registration, ads, analytics or cloud sync.\nThe app lock does not encrypt the local database. Encrypted exports protect portable files.\nTemporary RL branding; approved source artwork was unavailable.',
           style: TextStyle(color: Color(0xFFA7B2AA), fontSize: 12),
         ),
       ],

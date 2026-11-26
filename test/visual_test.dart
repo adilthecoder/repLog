@@ -96,6 +96,12 @@ void main() {
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
     await capture('progress');
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await capture('more');
+    await tester.tap(find.text('Profile preferences'));
+    await tester.pumpAndSettle();
+    await capture('profile-setup');
     await tester.pumpWidget(const SizedBox());
   });
 }

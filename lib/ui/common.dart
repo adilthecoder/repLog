@@ -48,6 +48,7 @@ Future<String?> ask(
   String initial = '',
   bool secret = false,
   String? hint,
+  TextInputType? keyboardType,
 }) async {
   final controller = TextEditingController(text: initial);
   return showDialog<String>(
@@ -58,6 +59,7 @@ Future<String?> ask(
         controller: controller,
         autofocus: true,
         obscureText: secret,
+        keyboardType: keyboardType,
         maxLength: secret ? 200 : 1000,
         decoration: InputDecoration(hintText: hint),
         onSubmitted: (v) => Navigator.pop(c, v),
@@ -197,6 +199,9 @@ class StepValue extends StatelessWidget {
                   context,
                   label,
                   initial: number(value),
+                  keyboardType: TextInputType.numberWithOptions(
+                    decimal: !integer,
+                  ),
                 );
                 if (result == null) return;
                 final n = num.tryParse(result);
